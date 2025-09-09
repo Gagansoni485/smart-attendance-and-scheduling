@@ -1,0 +1,148 @@
+.loader-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  min-height: 200px;
+}
+
+.loader-spinner {
+  width: 50px;
+  height: 50px;
+  border: 5px solid #f3f3f3;
+  border-top: 5px solid #007bff;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 15px;
+}
+
+.loader-text {
+  color: #666;
+  font-size: 16px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.loader-small {
+  width: 25px;
+  height: 25px;
+  border-width: 3px;
+}
+
+.loader-large {
+  width: 70px;
+  height: 70px;
+  border-width: 6px;
+}
+
+.loader-primary {
+  border-top-color: #007bff;
+}
+
+.loader-secondary {
+  border-top-color: #6c757d;
+}
+
+.loader-success {
+  border-top-color: #28a745;
+}
+
+.loader-danger {
+  border-top-color: #dc3545;
+}
+
+.loader-warning {
+  border-top-color: #ffc107;
+}
+
+.loader-info {
+  border-top-color: #17a2b8;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Overlay loader */
+.loader-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+/* Inline loader */
+.loader-inline {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 3px solid #f3f3f3;
+  border-top: 3px solid #007bff;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+/* Content loader (skeleton) */
+.loader-skeleton {
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: loading 1.5s infinite;
+  border-radius: 4px;
+}
+
+.loader-skeleton-text {
+  height: 16px;
+  margin-bottom: 8px;
+}
+
+.loader-skeleton-circle {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+}
+
+.loader-skeleton-rect {
+  height: 100px;
+}
+
+@keyframes loading {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+  .loader-container {
+    background-color: #1a1a1a;
+  }
+  
+  .loader-spinner {
+    border-color: #444;
+  }
+  
+  .loader-text {
+    color: #ccc;
+  }
+  
+  .loader-overlay {
+    background: rgba(0, 0, 0, 0.8);
+  }
+  
+  .loader-skeleton {
+    background: linear-gradient(90deg, #2a2a2a 25%, #333 50%, #2a2a2a 75%);
+  }
+}

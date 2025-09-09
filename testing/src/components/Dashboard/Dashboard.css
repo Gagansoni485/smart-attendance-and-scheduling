@@ -1,0 +1,73 @@
+/* Dashboard Container */
+.dashboard {
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  padding: 20px;
+  border-radius: 14px;
+  margin: 20px;
+  box-shadow: 0px 4px 12px rgba(0,0,0,0.1);
+  transition: background 0.3s, color 0.3s;
+}
+
+/* Teacher (Light Mode) */
+.teacher-dashboard {
+  background: linear-gradient(135deg, #ffffff, #eaf1fb);
+  color: #1a1a1a;
+}
+
+/* Student (Dark Mode) */
+.student-dashboard {
+  background: linear-gradient(135deg, #1f1f1f, #2c2c2c);
+  color: #f5f5f5;
+}
+
+/* Buttons */
+.button-group {
+  margin: 15px 0;
+}
+.btn {
+  background: #4a90e2;
+  color: #fff;
+  border: none;
+  padding: 12px 20px;
+  margin: 5px;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.3s;
+}
+.btn:hover {
+  background: #357abd;
+}
+
+/* Table Styling */
+.attendance-table {
+  width: 100%;
+  margin-top: 20px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.attendance-table th,
+.attendance-table td {
+  padding: 12px;
+  border: 1px solid #ddd;
+  text-align: center;
+}
+.attendance-table th {
+  background: #4a90e2;
+  color: white;
+}
+
+/* Status Colors */
+.present {
+  background-color: #d4edda;
+  color: #155724;
+}
+.absent, .invalid {
+  background-color: #f8d7da;
+  color: #721c24;
+}
+
+/* Hover Effect */
+.attendance-table tr:hover {
+  background: rgba(0,0,0,0.05);
+}
