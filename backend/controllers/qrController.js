@@ -1,10 +1,13 @@
 import QRCode from '../models/QRCode.js';
 import Schedule from '../models/Schedule.js';
 import Attendance from '../models/Attendance.js';
-import {  generateQRImage  } from '../utils/generateQR.js';
-import {  validateGeofence  } from '../utils/geolocation.js';
+import {  generateQRImage, generateShortCode  } from '../utils/generateQR.js';
+// import {  validateGeofence  } from '../utils/geolocation.js'; // Removed - no geolocation needed
 import {  logAudit  } from '../utils/auditLogger.js';
 import {  AppError  } from '../middleware/errorHandler.js';
+import { updateScheduleStatus } from '../utils/classStatus.js';
+import { qrSocketHandlers } from '../socketHandlers/qrHandler.js';
+import { attendanceSocketHandlers } from '../socketHandlers/attendanceHandler.js';
 
 // Generate QR code for a class session
 const generateQR = async (req, res, next) => {
@@ -34,28 +37,80 @@ const generateQR = async (req, res, next) => {
       return next(new AppError('QR can only be generated during class time', 400));
     }
 
-    // Generate unique token
-    import crypto from 'crypto';
-    const token = crypto.randomBytes(32).toString('hex');
+    // Generate 5-digit short code (no complex token needed)
+    const shortCode = generateShortCode();
     const issuedAt = new Date();
-    const expiresAt = new Date(issuedAt.getTime() + (process.env.QR_VALIDITY_SECONDS || 30) * 1000);
+    const expiresAt = new Date(issuedAt.getTime() + (process.env.QR_VALIDITY_SECONDS || 600) * 1000); // 10 minutes
 
-    // Generate QR image
-    const qrImageUrl = await generateQRImage(token);
+    console.log('📝 QR Generation Details:', {
+      scheduleId,
+      shortCode,
+      type,
+      teacherId,
+      validitySeconds: process.env.QR_VALIDITY_SECONDS || 600
+    });
 
-    // Create QR code record
+    // Generate QR image with 5-digit code (no Cloudinary)
+    const qrImageData = await generateQRImage(shortCode);
+
+    // Create QR code record (using shortCode as token)
     const qrCode = new QRCode({
       scheduleId,
       subjectId: schedule.subjectId,
       teacherId,
       type,
-      token,
+      token: shortCode, // Use shortCode as token for simplicity
+      shortCode,
       issuedAt,
       expiresAt,
-      qrImageUrl
+      qrImageUrl: qrImageData.dataUrl // Always use dataUrl
     });
 
     await qrCode.save();
+    
+    // Update schedule status to 'live' when QR is generated
+    await updateScheduleStatus(scheduleId, 'live');
+    
+    // Emit socket events for real-time updates using socket handlers
+    // Emit class status change
+    qrSocketHandlers.emitClassStatusChange({
+      scheduleId,
+      status: 'live',
+      timestamp: new Date().toISOString(),
+      subject: schedule.subjectId,
+      department: schedule.subjectId?.department,
+      year: schedule.subjectId?.year
+    });
+
+    // Emit QR generated events with full data
+    const qrData = {
+      qrId: qrCode._id,
+      scheduleId,
+      teacherId,
+      subject: schedule.subjectId,
+      schedule: {
+        date: schedule.date,
+        startTime: schedule.startTime,
+        endTime: schedule.endTime,
+        location: schedule.location
+      },
+      qrCode: {
+        _id: qrCode._id,
+        type: qrCode.type,
+        shortCode: qrCode.shortCode,
+        issuedAt: qrCode.issuedAt,
+        expiresAt: qrCode.expiresAt,
+        qrImageUrl: qrCode.qrImageUrl,
+        dataUrl: qrImageData.dataUrl
+      },
+      deviceId: req.user.deviceId
+    };
+
+    qrSocketHandlers.emitQRGenerated(qrData);
+
+    // Set up auto-expiry using socket handler
+    const expiryTimeMs = (process.env.QR_VALIDITY_SECONDS || 600) * 1000;
+    qrSocketHandlers.setupQRExpiry(qrCode._id, scheduleId, expiryTimeMs);
     
     // Log audit
     await logAudit(req.user._id, req.user.role, 'qr_generate', {
@@ -70,9 +125,11 @@ const generateQR = async (req, res, next) => {
         qrCode: {
           _id: qrCode._id,
           type: qrCode.type,
+          shortCode: qrCode.shortCode,
           issuedAt: qrCode.issuedAt,
           expiresAt: qrCode.expiresAt,
-          qrImageUrl: qrCode.qrImageUrl
+          qrImageUrl: qrImageData.dataUrl,
+          dataUrl: qrImageData.dataUrl
         },
         subject: schedule.subjectId,
         schedule: {
@@ -84,6 +141,12 @@ const generateQR = async (req, res, next) => {
       }
     });
   } catch (error) {
+    console.error('❌ QR Generation Controller Error:', {
+      error: error.message,
+      stack: error.stack,
+      scheduleId: req.body?.scheduleId,
+      type: req.body?.type
+    });
     next(error);
   }
 };
@@ -94,13 +157,22 @@ const scanQR = async (req, res, next) => {
   session.startTransaction();
   
   try {
-    const { token, coordinates } = req.body;
+    const { token, shortCode } = req.body; // Removed coordinates requirement
     const studentId = req.user._id;
+    const codeToSearch = shortCode || token;
+    
+    console.log('🎯 QR Scan attempt:', {
+      studentId,
+      codeToSearch,
+      studentName: req.user.name
+    });
 
-    // Find valid QR code
+    // Find valid QR code by token or shortCode
     const qrCode = await QRCode.findOne({ 
-      token, 
-      expiresAt: { $gt: new Date() } 
+      $or: [
+        { token: codeToSearch, expiresAt: { $gt: new Date() } },
+        { shortCode: codeToSearch, expiresAt: { $gt: new Date() } }
+      ]
     }).populate('scheduleId').session(session);
 
     if (!qrCode) {
@@ -109,17 +181,8 @@ const scanQR = async (req, res, next) => {
       return next(new AppError('Invalid or expired QR code', 400));
     }
 
-    // Validate geofence
-    const distance = validateGeofence(
-      coordinates,
-      qrCode.scheduleId.location.coordinates
-    );
-
-    if (distance > (process.env.GEOFENCE_RADIUS_M || 50)) {
-      await session.abortTransaction();
-      session.endSession();
-      return next(new AppError('You are not in the classroom area', 400));
-    }
+    // Geolocation validation removed - students can enter code manually
+    console.log('🌍 Geolocation validation skipped - manual code entry allowed');
 
     // Find or create attendance record
     let attendance = await Attendance.findOne({
@@ -147,7 +210,7 @@ const scanQR = async (req, res, next) => {
       attendance.entryScan = {
         qrId: qrCode._id,
         scanAt: new Date(),
-        coordinates,
+        coordinates: null, // No geolocation required
         deviceId: req.user.deviceId
       };
     } else {
@@ -166,7 +229,7 @@ const scanQR = async (req, res, next) => {
       attendance.exitScan = {
         qrId: qrCode._id,
         scanAt: new Date(),
-        coordinates,
+        coordinates: null, // No geolocation required
         deviceId: req.user.deviceId
       };
     }
@@ -190,6 +253,28 @@ const scanQR = async (req, res, next) => {
 
     await session.commitTransaction();
     session.endSession();
+
+    // Emit attendance marked event using socket handler
+    attendanceSocketHandlers.emitAttendanceMarked({
+      studentId: req.user._id,
+      studentName: req.user.name,
+      scheduleId: qrCode.scheduleId._id,
+      teacherId: qrCode.teacherId,
+      status: attendance.status,
+      type: qrCode.type,
+      timestamp: new Date().toISOString(),
+      location: null // No geolocation tracking
+    });
+
+    // Emit QR scanned event using socket handler
+    qrSocketHandlers.emitQRScanned({
+      studentId: req.user._id,
+      studentName: req.user.name,
+      scheduleId: qrCode.scheduleId._id,
+      teacherId: qrCode.teacherId,
+      timestamp: new Date().toISOString(),
+      status: attendance.status
+    });
 
     // Log audit
     await logAudit(req.user._id, req.user.role, 'qr_scan', {

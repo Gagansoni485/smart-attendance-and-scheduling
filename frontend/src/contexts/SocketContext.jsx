@@ -19,15 +19,48 @@ export const SocketProvider = ({ children }) => {
   const connectSocket = useCallback((token) => {
     try {
       const baseUrl = API_BASE_URL.replace(/\/?api\/?$/, '');
+      console.log('Connecting to socket at:', baseUrl);
+      
       const s = io(baseUrl, {
-        transports: ['websocket'],
+        transports: ['websocket', 'polling'], // Add polling as fallback
         auth: { token },
+        timeout: 20000,
+        forceNew: true,
+        reconnection: true,
+        reconnectionDelay: 1000,
+        reconnectionAttempts: 5,
+        maxReconnectionAttempts: 5
       });
+      
       setSocket(s);
-      s.on('connect', () => setIsConnected(true));
-      s.on('disconnect', () => setIsConnected(false));
+      
+      s.on('connect', () => {
+        console.log('Socket connected successfully');
+        setIsConnected(true);
+      });
+      
+      s.on('disconnect', (reason) => {
+        console.log('Socket disconnected:', reason);
+        setIsConnected(false);
+      });
+      
+      s.on('connect_error', (error) => {
+        console.error('Socket connection error:', error);
+        setIsConnected(false);
+      });
+      
+      s.on('reconnect', (attemptNumber) => {
+        console.log('Socket reconnected after', attemptNumber, 'attempts');
+        setIsConnected(true);
+      });
+      
+      s.on('reconnect_error', (error) => {
+        console.error('Socket reconnection error:', error);
+      });
+      
     } catch (e) {
       console.error('Socket connection failed', e);
+      setIsConnected(false);
     }
   }, []);
 

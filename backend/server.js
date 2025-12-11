@@ -10,6 +10,9 @@ import errorHandler from "./middleware/errorHandler.js";
 import { setIO } from "./utils/socket.js";
 import jwt from "jsonwebtoken";
 import User from "./models/User.js";
+import { handleQRSocketConnection } from "./socketHandlers/qrHandler.js";
+import { handleAttendanceSocketConnection } from "./socketHandlers/attendanceHandler.js";
+import { handleNotificationSocketConnection } from "./socketHandlers/notificationHandler.js";
 
 // Route imports
 import authRoutes from "./routes/auth.js";
@@ -71,7 +74,8 @@ app.options('*', cors(corsOptions));
 
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
-
+// console.log("api :",process.env.FRONTEND_URL)
+// console.log("api :",process.env.CLOUDINARY_API_KEY );
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/subjects", subjectRoutes);
@@ -112,21 +116,27 @@ io.on("connection", async (socket) => {
         socket.join(`role:${user.role}`);
         if (user.department) socket.join(`dept:${user.department}`);
         if (user.department && user.year) socket.join(`dept:${user.department}:year:${user.year}`);
+        // Join user-specific room
+        socket.join(`user:${user._id}`);
       }
     }
   } catch (e) {
     console.warn("Socket auth failed:", e.message);
   }
 
-  console.log("🔌 Client connected:", socket.id);
+  console.log("🔌 Client connected:", socket.id, "User:", socket.data?.user?.name);
+  // Initialize socket handlers
+  handleQRSocketConnection(socket);
+  handleAttendanceSocketConnection(socket);
+  handleNotificationSocketConnection(socket);
 
   socket.on("disconnect", () => {
-    console.log("🔌 Client disconnected:", socket.id);
+    console.log("🔌 Client disconnected:", socket.id, "User:", socket.data?.user?.name);
   });
 });
 
 // Handle PORT in use
-const PORT = process.env.PORT || 8000;
+const PORT = process.env.PORT || 1500;
 server
   .listen(PORT)
   .on("listening", () => console.log(`✅ Server running on port ${PORT}`))

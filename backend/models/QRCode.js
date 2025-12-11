@@ -44,7 +44,22 @@ const qrCodeSchema = new mongoose.Schema({
   scanCount: {
     type: Number,
     default: 0
-  }
+  },
+  isActive: {
+    type: Boolean,
+    default: true
+  },
+  scannedBy: [{
+    studentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    rollNo: String,
+    scannedAt: {
+      type: Date,
+      default: Date.now
+    }
+  }]
 });
 
 // Index for faster querying

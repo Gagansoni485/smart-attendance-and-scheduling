@@ -13,6 +13,14 @@ const ScheduleSchema = new mongoose.Schema(
       lat: { type: Number },
       lng: { type: Number },
     },
+    status: { 
+      type: String, 
+      enum: ['scheduled', 'live', 'over', 'cancelled'], 
+      default: 'scheduled' 
+    },
+    qrGenerated: { type: Boolean, default: false },
+    cancelledAt: { type: Date },
+    cancelReason: { type: String }
   },
   { timestamps: true }
 );

@@ -10,19 +10,19 @@
   margin-top: 0;
   color: #333;
   border-bottom: 2px solid #f0f0f0;
-  padding-bottom: 10px;
 }
 
 .no-notifications {
   text-align: center;
-  color: #666;
+  color: #888;
+  padding: 40px;
   font-style: italic;
-  padding: 20px;
 }
 
 .notifications-container {
-  max-height: 400px;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
 }
 
 .notification-item {

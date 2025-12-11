@@ -1,6 +1,10 @@
 import axios from 'axios';
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:1500/api';
+
+console.log('🔧 API Configuration:');
+console.log('📍 VITE_API_URL from env:', import.meta.env.VITE_API_URL);
+console.log('🎯 Final API_BASE_URL:', API_BASE_URL);
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -79,11 +83,17 @@ export const createSubject = (subjectData) => api.post('/subjects', subjectData)
 export const getTeacherSchedule = () => api.get('/schedules/teacher');
 export const getStudentSchedule = () => api.get('/schedules/student');
 export const createSchedule = (scheduleData) => api.post('/schedules', scheduleData);
+export const cancelSchedule = (scheduleId, reason) => api.patch(`/schedules/${scheduleId}/cancel`, { reason });
 
 // ---------- QR API ----------
-export const generateQRCode = (scheduleId, type) =>
-  api.post('/qr/generate', { scheduleId, type });
+export const generateQRCode = (scheduleId, type) => {
+  console.log('🎯 generateQRCode called with:', { scheduleId, type });
+  console.log('📡 Making POST request to:', `${API_BASE_URL}/qr/generate`);
+  return api.post('/qr/generate', { scheduleId, type });
+};
 export const scanQR = (scanData) => api.post('/qr/scan', scanData);
+export const getActiveQR = (scheduleId) => api.get(`/qr/active/${scheduleId}`);
+export const deactivateQR = (qrId) => api.post(`/qr/deactivate/${qrId}`);
 
 // ---------- Attendance API ----------
 export const getTeacherAttendance = () => api.get('/attendance/teacher');
@@ -96,8 +106,13 @@ export const exportAttendanceCSV = (scheduleId) =>
 
 // ---------- Notifications API ----------
 export const getNotifications = () => api.get('/notifications/me');
+export const getTeacherNotifications = () => api.get('/notifications/teacher');
 export const markNotificationAsRead = (notificationId) =>
   api.patch(`/notifications/${notificationId}/read`);
+export const respondToNotification = (notificationId, responseText) =>
+  api.post(`/notifications/${notificationId}/respond`, { responseText });
+export const createScheduleNotification = (notificationData) =>
+  api.post('/notifications/schedule', notificationData);
 
 // ---------- Admin API ----------
 export const getSystemStats = () => api.get('/admin/stats');

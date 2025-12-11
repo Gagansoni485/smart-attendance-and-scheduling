@@ -36,15 +36,30 @@ const StudentDashboard = () => {
     }
   });
 
+  // Listen for class status changes
+  useSocketEvent('class_status_changed', (data) => {
+    setSchedules(prev => prev.map(schedule => 
+      schedule._id === data.scheduleId 
+        ? { ...schedule, status: data.status, statusBadge: getStatusBadge(data.status) }
+        : schedule
+    ));
+  });
+
   // Show live QR when teacher generates for this department
   const [liveQR, setLiveQR] = useState(null);
   useSocketEvent('qr_generated', (data) => {
-    // data contains { scheduleId, type, dataUrl, subjectName }
+    // Listen for live QR codes from teacher
     setLiveQR(data);
   });
   useSocketEvent('qr_generated_all', (data) => {
-    // fallback channel if dept rooms not working
     setLiveQR(data);
+  });
+
+  // Listen for QR deactivation
+  useSocketEvent('qr_deactivated', (data) => {
+    if (liveQR && liveQR.qrId === data.qrId) {
+      setLiveQR(null);
+    }
   });
 
   // Listen for attendance updates
@@ -125,6 +140,17 @@ const StudentDashboard = () => {
     );
   };
 
+  // Helper function to get status badge info
+  const getStatusBadge = (status) => {
+    const badges = {
+      scheduled: { color: 'blue', text: 'Scheduled', icon: '📅' },
+      live: { color: 'green', text: 'Live', icon: '🔴' },
+      over: { color: 'gray', text: 'Over', icon: '✅' },
+      cancelled: { color: 'red', text: 'Cancelled', icon: '❌' }
+    };
+    return badges[status] || badges.scheduled;
+  };
+
   const getUpcomingClasses = () => {
     const now = new Date();
     return schedules
@@ -154,18 +180,32 @@ const StudentDashboard = () => {
       </div>
 
       {/* Quick Stats */}
-      {/* Live QR (if any) */}
+      {/* Live QR Display */}
       {liveQR && (
-        <div className="stat-card" style={{ alignItems: 'center', gap: 16 }}>
-          <div className="stat-icon">📱</div>
-          <div className="stat-content" style={{ flex: 1 }}>
-            <h3>Live QR • {liveQR.subjectName || ''}</h3>
-            <p>Scan in Scanner tab or click to open</p>
+        <div className="live-qr-banner">
+          <div className="qr-info-section">
+            <div className="stat-icon">📱</div>
+            <div className="qr-details">
+              <h3>Live QR Code • {liveQR.subjectName || 'Class'}</h3>
+              <p><strong>Code:</strong> {liveQR.qrCode?.shortCode || liveQR.shortCode} • <strong>Type:</strong> {liveQR.qrCode?.type || liveQR.type || 'entry'}</p>
+              <p><strong>Teacher:</strong> {liveQR.teacherName || 'Unknown'} • Valid for 10 minutes</p>
+            </div>
           </div>
-          {liveQR.dataUrl && (
-            <img src={liveQR.dataUrl} alt="Live QR" style={{ width: 96, height: 96, borderRadius: 8, border: '1px solid rgba(148,163,184,0.25)' }} />
-          )}
-          <a href={`/student/scanner?sid=${liveQR.scheduleId}&type=${liveQR.type || 'entry'}`} className="action-btn" style={{ marginLeft: 'auto' }}>Open Scanner</a>
+          <div className="qr-visual-section">
+            {(liveQR.qrCode?.dataUrl || liveQR.qrCode?.qrImageUrl || liveQR.dataUrl) && (
+              <img 
+                src={liveQR.qrCode?.dataUrl || liveQR.qrCode?.qrImageUrl || liveQR.dataUrl} 
+                alt="Live QR Code" 
+                className="live-qr-image"
+              />
+            )}
+            <button 
+              onClick={() => setActiveTab('scanner')} 
+              className="scan-now-btn"
+            >
+              Scan Now
+            </button>
+          </div>
         </div>
       )}
 
@@ -235,20 +275,25 @@ const StudentDashboard = () => {
               <h3>Today's Classes</h3>
               {getTodaysSchedule().length > 0 ? (
                 <div className="class-list">
-                  {getTodaysSchedule().map(schedule => (
-                    <div key={schedule._id} className="class-item">
-                      <div className="class-time">
-                        {schedule.startTime} - {schedule.endTime}
+                  {getTodaysSchedule().map(schedule => {
+                    const badge = getStatusBadge(schedule.status || 'scheduled');
+                    return (
+                      <div key={schedule._id} className="class-item">
+                        <div className="class-time">
+                          {schedule.startTime} - {schedule.endTime}
+                        </div>
+                        <div className="class-details">
+                          <h4>{schedule.subjectId?.name}</h4>
+                          <p>{schedule.location?.building || 'N/A'}, Room {schedule.location?.room || 'N/A'}</p>
+                        </div>
+                        <div className="class-status">
+                          <span className={`status-badge ${badge.color}`}>
+                            {badge.icon} {badge.text}
+                          </span>
+                        </div>
                       </div>
-                      <div className="class-details">
-                        <h4>{schedule.subjectId?.name}</h4>
-                        <p>{schedule.location.building}, Room {schedule.location.room}</p>
-                      </div>
-                      <div className="class-status">
-                        <span className="status-badge scheduled">Scheduled</span>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="no-classes">No classes scheduled for today</p>
@@ -259,24 +304,32 @@ const StudentDashboard = () => {
               <h3>Upcoming Classes</h3>
               {getUpcomingClasses().length > 0 ? (
                 <div className="class-list">
-                  {getUpcomingClasses().map(schedule => (
-                    <div key={schedule._id} className="class-item">
-                      <div className="class-date">
-                        {new Date(schedule.date).toLocaleDateString('en-US', { 
-                          weekday: 'short', 
-                          month: 'short', 
-                          day: 'numeric' 
-                        })}
+                  {getUpcomingClasses().map(schedule => {
+                    const badge = getStatusBadge(schedule.status || 'scheduled');
+                    return (
+                      <div key={schedule._id} className="class-item">
+                        <div className="class-date">
+                          {new Date(schedule.date).toLocaleDateString('en-US', { 
+                            weekday: 'short', 
+                            month: 'short', 
+                            day: 'numeric' 
+                          })}
+                        </div>
+                        <div className="class-time">
+                          {schedule.startTime} - {schedule.endTime}
+                        </div>
+                        <div className="class-details">
+                          <h4>{schedule.subjectId?.name}</h4>
+                          <p>{schedule.location?.building || 'N/A'}, Room {schedule.location?.room || 'N/A'}</p>
+                        </div>
+                        <div className="class-status">
+                          <span className={`status-badge ${badge.color}`}>
+                            {badge.icon} {badge.text}
+                          </span>
+                        </div>
                       </div>
-                      <div className="class-time">
-                        {schedule.startTime} - {schedule.endTime}
-                      </div>
-                      <div className="class-details">
-                        <h4>{schedule.subjectId?.name}</h4>
-                        <p>{schedule.location.building}, Room {schedule.location.room}</p>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="no-classes">No upcoming classes</p>

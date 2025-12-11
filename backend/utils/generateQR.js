@@ -1,10 +1,11 @@
 import QRCode from 'qrcode';
-import cloudinary from '../config/cloudinary.js';
 
-const generateQRImage = async (token) => {
+const generateQRImage = async (shortCode) => {
   try {
-    // Generate QR code data URL
-    const qrDataUrl = await QRCode.toDataURL(token, {
+    console.log('🎯 Generating QR for 5-digit code:', shortCode);
+    
+    // Generate QR code data URL with the 5-digit code
+    const qrDataUrl = await QRCode.toDataURL(shortCode, {
       width: 300,
       margin: 2,
       color: {
@@ -13,36 +14,26 @@ const generateQRImage = async (token) => {
       }
     });
 
-    // Convert data URL to buffer
-    const base64Data = qrDataUrl.replace(/^data:image\/png;base64,/, '');
-    const buffer = Buffer.from(base64Data, 'base64');
-
-    // Upload to Cloudinary
-    return new Promise((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        {
-          folder: 'attendance_qr_codes',
-          format: 'png',
-          transformation: [
-            { width: 300, height: 300, crop: 'limit' }
-          ]
-        },
-        (error, result) => {
-          if (error) {
-            reject(new Error('QR code upload failed'));
-          } else {
-            resolve(result.secure_url);
-          }
-        }
-      );
-      
-      stream.end(buffer);
-    });
+    console.log('✅ QR image generated successfully');
+    
+    // Return only dataUrl - no Cloudinary dependency
+    return {
+      cloudinaryUrl: null,
+      dataUrl: qrDataUrl
+    };
   } catch (error) {
+    console.error('❌ QR code generation failed:', error);
     throw new Error('QR code generation failed: ' + error.message);
   }
 };
 
-export default {
-  generateQRImage
+const generateShortCode = () => {
+  const code = Math.floor(10000 + Math.random() * 90000).toString();
+  console.log('🔢 Generated 5-digit code:', code);
+  return code;
+};
+
+export {
+  generateQRImage,
+  generateShortCode
 };

@@ -27,6 +27,89 @@ body{
 .container{max-width:1280px;margin:0 auto;padding:0 20px;}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:16px;box-shadow:var(--ring);}
 
+/* Live QR Banner Styles */
+.live-qr-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+  border: 1px solid rgba(59, 130, 246, 0.4);
+}
+
+.qr-info-section {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  flex: 1;
+}
+
+.qr-details h3 {
+  color: #ffffff;
+  margin: 0 0 8px 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.qr-details p {
+  color: #e2e8f0;
+  margin: 4px 0;
+  font-size: 14px;
+}
+
+.qr-visual-section {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.live-qr-image {
+  width: 80px;
+  height: 80px;
+  border-radius: 8px;
+  border: 2px solid #ffffff;
+  background: white;
+  padding: 4px;
+}
+
+.scan-now-btn {
+  background: #10b981;
+  color: white;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 14px;
+}
+
+.scan-now-btn:hover {
+  background: #059669;
+  transform: translateY(-1px);
+}
+
+@media (max-width: 768px) {
+  .live-qr-banner {
+    flex-direction: column;
+    gap: 15px;
+    text-align: center;
+  }
+  
+  .qr-info-section {
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .live-qr-image {
+    width: 60px;
+    height: 60px;
+  }
+}
+
 /* Buttons */
 .btn{appearance:none;border:1px solid var(--border);background:rgba(2,6,23,0.6);color:var(--text);padding:10px 16px;border-radius:12px;font-weight:700;cursor:pointer;transition:all .2s ease;}
 .btn:hover{box-shadow:var(--ring);border-color:rgba(99,102,241,0.5);} 
